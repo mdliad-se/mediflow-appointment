@@ -1,0 +1,6 @@
+# One glob per line. A diff touching any of these forces full review (Phase 2 enforces).
+backend/src/auth/**
+backend/src/middleware/tenant*.ts
+backend/prisma/migrations/**
+backend/src/whatsapp/adapter/**
+shared/types/auth*.ts

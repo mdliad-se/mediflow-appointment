@@ -1,0 +1,10 @@
+# Spine golden-rule import-boundary guard (Phase 2).
+# One rule per line: <file-glob-being-written> :: <forbidden-substring>
+# Frontend must not import backend internals; backend must not import frontend.
+frontend/src/**    :: ../backend/
+frontend/src/**    :: @backend/
+backend/src/**     :: ../frontend/
+backend/src/**     :: @frontend/
+# Shared types must not import from either app
+shared/**          :: ../backend/
+shared/**          :: ../frontend/
