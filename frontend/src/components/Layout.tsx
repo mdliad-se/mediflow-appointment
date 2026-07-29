@@ -22,6 +22,9 @@ export function Layout() {
           <NavLink to="/bookings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             Bookings
           </NavLink>
+          <NavLink to="/live-chat" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+            Live Chat Handoff
+          </NavLink>
           <NavLink to="/doctors" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             Doctors & Slots
           </NavLink>

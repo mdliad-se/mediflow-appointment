@@ -11,6 +11,7 @@ import {
   Faqs,
   SuperAdminTenants,
 } from './pages/DashboardPages.js';
+import { LiveChat } from './pages/LiveChat.js';
 
 export function App() {
   const restoreSession = useAuthStore((state) => state.restoreSession);
@@ -29,6 +30,7 @@ export function App() {
           <Route element={<Layout />}>
             <Route path="/" element={<DashboardHome />} />
             <Route path="/bookings" element={<Bookings />} />
+            <Route path="/live-chat" element={<LiveChat />} />
             <Route path="/doctors" element={<Doctors />} />
             <Route path="/faqs" element={<Faqs />} />
             <Route

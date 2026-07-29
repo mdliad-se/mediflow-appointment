@@ -18,6 +18,7 @@ import { doctorRouter } from './doctor/doctor-router.js';
 import { bookingRouter } from './booking/booking-router.js';
 import { faqRouter } from './faq/faq-router.js';
 import { webhookRouter } from './whatsapp/webhook-router.js';
+import { conversationRouter } from './conversation/conversation-router.js';
 import { errorHandler } from './middleware/error-handler.js';
 
 /**
@@ -50,6 +51,7 @@ export function createApp(): Express {
   app.use('/api/doctors', doctorRouter);
   app.use('/api/bookings', bookingRouter);
   app.use('/api/faqs', faqRouter);
+  app.use('/api/conversations', conversationRouter);
   app.use('/api/webhook', webhookRouter);
 
   // --- 404 Handler ---
