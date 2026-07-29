@@ -12,6 +12,10 @@ interface ApiResponse<T> {
   error?: string;
 }
 
+import { authRouter } from './auth/auth-router.js';
+import { tenantRouter } from './tenant/tenant-router.js';
+import { errorHandler } from './middleware/error-handler.js';
+
 /**
  * Create and configure the Express application.
  * Registers global middleware, routes, and error handler.
@@ -36,10 +40,9 @@ export function createApp(): Express {
     res.json(response);
   });
 
-  // --- Routes (registered in later phases) ---
-  // app.use('/api/auth', authRouter);
-  // app.use('/api/bookings', bookingRouter);
-  // etc.
+  // --- Routes ---
+  app.use('/api/auth', authRouter);
+  app.use('/api/admin/tenants', tenantRouter);
 
   // --- 404 Handler ---
   app.use((_req: Request, res: Response) => {
@@ -51,14 +54,7 @@ export function createApp(): Express {
   });
 
   // --- Global Error Handler ---
-  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-    const isDev = process.env.NODE_ENV !== 'production';
-    const response: ApiResponse<never> = {
-      success: false,
-      error: isDev ? err.message : 'Internal server error',
-    };
-    res.status(500).json(response);
-  });
+  app.use(errorHandler);
 
   return app;
 }
