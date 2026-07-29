@@ -14,6 +14,9 @@ interface ApiResponse<T> {
 
 import { authRouter } from './auth/auth-router.js';
 import { tenantRouter } from './tenant/tenant-router.js';
+import { doctorRouter } from './doctor/doctor-router.js';
+import { bookingRouter } from './booking/booking-router.js';
+import { faqRouter } from './faq/faq-router.js';
 import { errorHandler } from './middleware/error-handler.js';
 
 /**
@@ -43,6 +46,9 @@ export function createApp(): Express {
   // --- Routes ---
   app.use('/api/auth', authRouter);
   app.use('/api/admin/tenants', tenantRouter);
+  app.use('/api/doctors', doctorRouter);
+  app.use('/api/bookings', bookingRouter);
+  app.use('/api/faqs', faqRouter);
 
   // --- 404 Handler ---
   app.use((_req: Request, res: Response) => {

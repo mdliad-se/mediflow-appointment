@@ -1,3 +1,5 @@
 # .spine/progress.md — ledger (the CONTROLLER writes this, never a subagent)
 <!-- One line appended per completed task: [task-id] DONE <short summary> <commit-sha> -->
 [phase-1] DONE monorepo scaffold: shared types, backend (Express+Prisma+Redis), frontend (React+Vite), 10 tests pass 958b20e
+[phase-2] DONE auth & multi-tenancy: bcrypt/JWT, 3-role RBAC, tenant resolver, tenant CRUD & schema provisioning, 30 tests pass 1f23c52
+
