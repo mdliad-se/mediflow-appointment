@@ -1,0 +1,316 @@
+// MediFlow Appointment — Prisma Schema
+// Multi-tenant architecture: public schema for shared tables,
+// tenant-specific schema for per-hospital data.
+//
+// NOTE: Prisma doesn't natively support multiple schemas.
+// Schema-per-tenant is handled via raw SQL (CREATE SCHEMA, SET search_path)
+// in the tenant provisioning service. This schema defines the table shapes
+// that exist in BOTH the public schema and each tenant schema.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// PUBLIC SCHEMA — Shared across all tenants
+// ============================================================
+
+/// Tenant registry. Each row represents a hospital/clinic/diagnostic center.
+model Tenant {
+  id              String       @id @default(cuid())
+  name            String
+  slug            String       @unique
+  schemaName      String       @unique @map("schema_name")
+  whatsappNumber  String       @map("whatsapp_number")
+  status          TenantStatus @default(ACTIVE)
+  plan            TenantPlan   @default(FREE)
+  address         String?
+  contactEmail    String?      @map("contact_email")
+  contactPhone    String?      @map("contact_phone")
+  logoUrl         String?      @map("logo_url")
+  welcomeMessage  String?      @map("welcome_message")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  @@map("tenants")
+}
+
+enum TenantStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum TenantPlan {
+  FREE
+  BASIC
+  PRO
+}
+
+/// MediFlow super admin users. Manage all tenants.
+model SuperAdmin {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("super_admins")
+}
+
+// ============================================================
+// TENANT SCHEMA — Replicated per tenant (via SQL CREATE SCHEMA)
+// These models define the table structure.
+// At runtime, Prisma's search_path is set to the tenant's schema.
+// ============================================================
+
+/// Hospital departments (Cardiology, ENT, etc.)
+model Department {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  doctors     Doctor[]
+
+  @@map("departments")
+}
+
+/// Doctor profiles within a tenant's hospital.
+model Doctor {
+  id            String     @id @default(cuid())
+  name          String
+  specialty     String
+  departmentId  String     @map("department_id")
+  department    Department @relation(fields: [departmentId], references: [id])
+  qualification String?
+  avatarUrl     String?    @map("avatar_url")
+  phone         String?
+  isActive      Boolean    @default(true) @map("is_active")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+  schedules     Schedule[]
+  timeSlots     TimeSlot[]
+  bookings      Booking[]
+  holidays      Holiday[]
+
+  @@map("doctors")
+}
+
+/// Doctor weekly schedule — which days and hours they work.
+model Schedule {
+  id                  String    @id @default(cuid())
+  doctorId            String    @map("doctor_id")
+  doctor              Doctor    @relation(fields: [doctorId], references: [id])
+  dayOfWeek           DayOfWeek @map("day_of_week")
+  startTime           String    @map("start_time") // "09:00"
+  endTime             String    @map("end_time")   // "17:00"
+  slotDurationMinutes Int       @default(30) @map("slot_duration_minutes")
+  isActive            Boolean   @default(true) @map("is_active")
+
+  @@unique([doctorId, dayOfWeek])
+  @@map("schedules")
+}
+
+enum DayOfWeek {
+  SUNDAY
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+}
+
+/// Available appointment time slots for a specific date.
+model TimeSlot {
+  id        String         @id @default(cuid())
+  doctorId  String         @map("doctor_id")
+  doctor    Doctor         @relation(fields: [doctorId], references: [id])
+  date      DateTime       @db.Date
+  startTime String         @map("start_time") // "09:00"
+  endTime   String         @map("end_time")   // "09:30"
+  status    TimeSlotStatus @default(AVAILABLE)
+  booking   Booking?
+
+  @@unique([doctorId, date, startTime])
+  @@index([doctorId, date])
+  @@map("time_slots")
+}
+
+enum TimeSlotStatus {
+  AVAILABLE
+  BOOKED
+  BLOCKED
+}
+
+/// Off-days and holidays. If doctorId is null, applies to all doctors.
+model Holiday {
+  id        String   @id @default(cuid())
+  doctorId  String?  @map("doctor_id")
+  doctor    Doctor?  @relation(fields: [doctorId], references: [id])
+  date      DateTime @db.Date
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([date])
+  @@map("holidays")
+}
+
+/// Patient bookings.
+model Booking {
+  id           String        @id @default(cuid())
+  bookingId    String        @unique @map("booking_id") // Human-readable: "MF-20260729-001"
+  patientId    String        @map("patient_id")
+  patient      Patient       @relation(fields: [patientId], references: [id])
+  doctorId     String        @map("doctor_id")
+  doctor       Doctor        @relation(fields: [doctorId], references: [id])
+  slotId       String        @unique @map("slot_id")
+  slot         TimeSlot      @relation(fields: [slotId], references: [id])
+  status       BookingStatus @default(CONFIRMED)
+  notes        String?
+  cancelReason String?       @map("cancel_reason")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  reminders    Reminder[]
+
+  @@index([doctorId, status])
+  @@index([patientId])
+  @@map("bookings")
+}
+
+enum BookingStatus {
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+  RESCHEDULED
+}
+
+/// Patient records (phone-based, no login required).
+model Patient {
+  id            String    @id @default(cuid())
+  phone         String    @unique
+  name          String
+  lastBookingAt DateTime? @map("last_booking_at")
+  totalBookings Int       @default(0) @map("total_bookings")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  bookings      Booking[]
+
+  @@map("patients")
+}
+
+/// Hospital admin and staff users within a tenant.
+model StaffUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  role         StaffRole @default(STAFF)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("staff_users")
+}
+
+enum StaffRole {
+  HOSPITAL_ADMIN
+  STAFF
+}
+
+/// Pre-written FAQ entries for the chatbot.
+model Faq {
+  id              String  @id @default(cuid())
+  questionPattern String  @map("question_pattern")
+  answer          String
+  isActive        Boolean @default(true) @map("is_active")
+  sortOrder       Int     @default(0) @map("sort_order")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("faqs")
+}
+
+/// Chat conversation history for admin dashboard.
+model ConversationRecord {
+  id              String             @id @default(cuid())
+  patientPhone    String             @map("patient_phone")
+  patientName     String?            @map("patient_name")
+  status          ConversationStatus @default(BOT)
+  assignedStaffId String?            @map("assigned_staff_id")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+  messages        ChatMessage[]
+
+  @@index([status])
+  @@index([patientPhone])
+  @@map("conversations")
+}
+
+enum ConversationStatus {
+  BOT
+  HANDOFF
+  RESOLVED
+}
+
+/// Individual messages within a conversation.
+model ChatMessage {
+  id             String             @id @default(cuid())
+  conversationId String             @map("conversation_id")
+  conversation   ConversationRecord @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  direction      MessageDirection
+  content        String
+  senderType     SenderType         @map("sender_type")
+  staffUserId    String?            @map("staff_user_id")
+  createdAt      DateTime           @default(now()) @map("created_at")
+
+  @@index([conversationId])
+  @@map("chat_messages")
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum SenderType {
+  PATIENT
+  BOT
+  STAFF
+}
+
+/// Scheduled appointment reminders.
+model Reminder {
+  id           String         @id @default(cuid())
+  bookingId    String         @map("booking_id")
+  booking      Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  type         ReminderType
+  status       ReminderStatus @default(PENDING)
+  scheduledFor DateTime       @map("scheduled_for")
+  sentAt       DateTime?      @map("sent_at")
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  @@unique([bookingId, type])
+  @@index([status, scheduledFor])
+  @@map("reminders")
+}
+
+enum ReminderType {
+  TWENTY_FOUR_HR @map("24HR")
+  TWO_HR         @map("2HR")
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  FAILED
+}
