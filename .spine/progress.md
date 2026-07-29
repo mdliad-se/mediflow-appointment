@@ -2,4 +2,6 @@
 <!-- One line appended per completed task: [task-id] DONE <short summary> <commit-sha> -->
 [phase-1] DONE monorepo scaffold: shared types, backend (Express+Prisma+Redis), frontend (React+Vite), 10 tests pass 958b20e
 [phase-2] DONE auth & multi-tenancy: bcrypt/JWT, 3-role RBAC, tenant resolver, tenant CRUD & schema provisioning, 30 tests pass 1f23c52
+[phase-3] DONE core business logic: doctors, departments, schedules, slot generator, bookings, patients, faqs 2525860
+
 
